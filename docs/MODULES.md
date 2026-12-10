@@ -13,7 +13,7 @@
 ```go
 type Module interface {
     Init(ctx context.Context, info Info) error
-    Run(ctx context.Context, c *Closer)
+    Run(ctx context.Context, c *Closer) error
 }
 ```
 
@@ -34,8 +34,9 @@ func (m *Module) Init(ctx context.Context, _ runtime.Info) error {
     return nil // или поздняя инициализация без config lookup
 }
 
-func (m *Module) Run(_ context.Context, c *runtime.Closer) {
-    c.Add("postgres", func() error { /* close pools */ return nil })
+func (m *Module) Run(_ context.Context, c *runtime.Closer) error {
+    c.Add("postgres", func(_ context.Context) error { /* close pools */ return nil })
+    return nil
 }
 ```
 
@@ -55,7 +56,7 @@ func (m *Module) Run(_ context.Context, c *runtime.Closer) {
 
 1. `module/<name>/module.go` — `New(...)` с явными зависимостями, `Init`/`Run`
 2. Регистрация в `internal/application/application.go` (`Run`)
-3. Секция в `internal/config/options/` и `config.LoadFromEnv()`
+3. Секция в `internal/config/options/` (env-теги) и `config.Load()`
 4. Строка в `docs/MODULES.md` и `llm/manifest.json`
 
 Типичные модули: `redis`, `qdrant`, `storage`, `llm`, `worker`, `apple`.

@@ -11,6 +11,16 @@ else
 export PATH := $(GOPATH_BIN):$(PATH)
 endif
 
+# Derive the Go toolchain version from go.mod so it cannot silently drift when
+# go.mod is upgraded. GOTOOLCHAIN=go<ver> forces that exact toolchain and
+# downloads it into the toolchain cache on first use if absent.
+GO_VERSION := $(shell sed -n 's/^go \([0-9.]*\)$$/\1/p' go.mod)
+ifeq ($(strip $(GO_VERSION)),)
+$(warning go.mod declares no Go version; GOTOOLCHAIN will not be pinned)
+else
+export GOTOOLCHAIN := go$(GO_VERSION)
+endif
+
 # --- Project ---
 APP_NAME        ?= app
 CMD_DIR         := ./cmd/$(APP_NAME)
@@ -23,15 +33,19 @@ LDFLAGS         ?=
 
 # --- Tooling ---
 GOOSE   ?= $(GO) run github.com/pressly/goose/v3/cmd/goose@v3.24.1
+# Pin golangci-lint so all local installs run the same version as CI.
+GOLANGCI_LINT_VER ?= v2.15.0
 
 # --- OpenAPI / Swagger ---
 OPENAPI_SRC   ?= docs/contracts/openapi.yaml
 OPENAPI_EMBED ?= internal/api/swagger/openapi.yaml
-ADMIN_SPEC    ?= internal/api/swagger/admin-openapi.yaml
+ADMIN_SPEC    ?= docs/contracts/admin-openapi.yaml
+ADMIN_EMBED   ?= internal/api/swagger/admin-openapi.yaml
 SWAGGER_GEN   ?= ./scripts/swagger-gen.sh
 
 # --- Database ---
-DATABASE_URL    ?= postgres://brick:brick@localhost:5432/brick?sslmode=disable
+DEFAULT_DSN     := postgres://brick:brick@localhost:5432/brick?sslmode=disable
+DATABASE_URL    ?= $(DEFAULT_DSN)
 GOOSE_DRIVER    ?= postgres
 
 HAS_GO_SRC := $(shell find . -name '*.go' -not -path './vendor/*' 2>/dev/null | head -1)
@@ -44,16 +58,12 @@ help: ## Показать цели
 
 .PHONY: install-tools
 install-tools: ## Установить dev-инструменты
-	$(GO) install github.com/pressly/goose/v3/cmd/goose@latest
+	$(GO) install github.com/pressly/goose/v3/cmd/goose@v3.24.1
 	$(GO) install go.uber.org/mock/mockgen@latest
 	$(GO) install golang.org/x/tools/cmd/goimports@latest
-ifeq ($(UNAME_S),Darwin)
-	@command -v golangci-lint >/dev/null 2>&1 || brew install golangci-lint
-else
 	@command -v golangci-lint >/dev/null 2>&1 || ( \
 		curl -sSfL https://raw.githubusercontent.com/golangci/golangci-lint/master/install.sh | \
-		sh -s -- -b $(GOPATH_BIN) latest )
-endif
+		sh -s -- -b $(GOPATH_BIN) $(GOLANGCI_LINT_VER) )
 
 .PHONY: deps
 deps: ## go mod download / tidy
@@ -76,13 +86,18 @@ clean: ## Удалить bin/ и кэш тестов
 	@$(GO) clean -testcache 2>/dev/null || true
 
 .PHONY: fmt
-fmt: ## gofmt + goimports
-	@if [ -z "$(HAS_GO_SRC)" ]; then echo "no Go files"; else \
-		gofmt -w -s $$(find . -name '*.go' -not -path './vendor/*'); \
-		goimports -w $$(find . -name '*.go' -not -path './vendor/*'); fi
+fmt: ## gofmt (fail if any file needs formatting)
+	@if [ -z "$(HAS_GO_SRC)" ]; then echo "skip fmt"; else \
+		out=$$(gofmt -l $$(find . -name '*.go' -not -path './vendor/*')); \
+		if [ -n "$$out" ]; then echo "gofmt needed:"; echo "$$out"; exit 1; fi; fi
 
 .PHONY: lint
-lint: ## golangci-lint
+lint: ## golangci-lint (read-only gate, no --fix)
+	@if [ -z "$(HAS_GO_SRC)" ]; then echo "skip lint"; else \
+		golangci-lint run --config .golangci.yaml ./...; fi
+
+.PHONY: lint-fix
+lint-fix: ## golangci-lint с автоисправлениями (только локально)
 	@if [ -z "$(HAS_GO_SRC)" ]; then echo "skip lint"; else \
 		golangci-lint run --config .golangci.yaml --fix ./...; fi
 
@@ -99,6 +114,9 @@ migrate-up: ## goose up
 
 .PHONY: migrate-down
 migrate-down: ## goose down (1 шаг)
+	@test "$(DATABASE_URL)" != "$(DEFAULT_DSN)" || \
+		(echo "refusing migrate-down: DATABASE_URL is the default local DSN; set DATABASE_URL explicitly"; exit 1)
+	@echo "migrate-down against: $(DATABASE_URL)"
 	$(GOOSE) -dir $(MIGRATIONS_DIR) $(GOOSE_DRIVER) "$(DATABASE_URL)" down
 
 .PHONY: migrate-status
@@ -115,14 +133,14 @@ migrate-validate: ## goose validate
 	$(GOOSE) -dir $(MIGRATIONS_DIR) validate
 
 .PHONY: swagger-gen
-swagger-gen: ## Валидация контракта + embed openapi для Swagger UI
+swagger-gen: ## Валидация контрактов + embed openapi для Swagger UI
 	@bash $(SWAGGER_GEN)
 
 .PHONY: swagger-check
-swagger-check: ## CI: контракт валиден и embed совпадает
+swagger-check: ## CI: контракты валидны, embed совпадает с закоммиченным
 	@bash $(SWAGGER_GEN)
-	@diff -q $(OPENAPI_SRC) $(OPENAPI_EMBED) >/dev/null || \
-		(echo "embed out of sync — run make swagger-gen"; exit 1)
+	@git diff --exit-code -- $(OPENAPI_EMBED) $(ADMIN_EMBED) || \
+		(echo "embed out of sync — run make swagger-gen and commit"; exit 1)
 	@echo "swagger-check: OK"
 
 .PHONY: validate-spec

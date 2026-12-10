@@ -247,7 +247,6 @@ formatters:
     - golines
     - gci
     - gofmt
-    - goimports
   settings:
     golines:
       max-len: 110

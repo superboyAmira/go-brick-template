@@ -7,8 +7,7 @@ import (
 	"github.com/go-brick-template/go-brick-template/internal/brick/item"
 	"github.com/go-brick-template/go-brick-template/internal/config"
 	"github.com/go-brick-template/go-brick-template/internal/registry"
-
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 	"github.com/google/uuid"
 )
 
@@ -28,7 +27,7 @@ func registerItemRoutes(api fiber.Router, reg *registry.Registry) {
 }
 
 func listItems(reg *registry.Registry) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		items, err := reg.Item.List(c.Context())
 		if err != nil {
 			return response.WriteError(c, err)
@@ -38,9 +37,9 @@ func listItems(reg *registry.Registry) fiber.Handler {
 }
 
 func createItem(reg *registry.Registry) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		var req item.CreateRequest
-		if err := c.BodyParser(&req); err != nil {
+		if err := c.Bind().JSON(&req); err != nil {
 			return response.WriteError(c, err)
 		}
 		it, err := reg.Item.Create(c.Context(), req)
@@ -52,7 +51,7 @@ func createItem(reg *registry.Registry) fiber.Handler {
 }
 
 func getItem(reg *registry.Registry) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		id, err := uuid.Parse(c.Params("id"))
 		if err != nil {
 			return response.WriteError(c, err)
@@ -66,7 +65,7 @@ func getItem(reg *registry.Registry) fiber.Handler {
 }
 
 func deleteItem(reg *registry.Registry) fiber.Handler {
-	return func(c *fiber.Ctx) error {
+	return func(c fiber.Ctx) error {
 		id, err := uuid.Parse(c.Params("id"))
 		if err != nil {
 			return response.WriteError(c, err)

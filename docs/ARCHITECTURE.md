@@ -2,7 +2,7 @@
 
 **Версия:** 1.0 | Июнь 2026
 
-Монолит Go 1.23+, спроектированный по архитектуре [networking-backend](https://github.com/networking/networking-backend): **модули** (`module/`) + **кирпичи** (`internal/brick/`). Готов к возможному разбиению на микросервисы без переписывания доменной логики.
+Монолит Go 1.25+, спроектированный по архитектуре [networking-backend](https://github.com/networking/networking-backend): **модули** (`module/`) + **кирпичи** (`internal/brick/`). Готов к возможному разбиению на микросервисы без переписывания доменной логики.
 
 ---
 
@@ -59,13 +59,13 @@
 
 Поток запуска:
 
-1. `config.LoadFromEnv()`
+1. `config.Load()` — env через caarlos0/env, fail-fast
 2. `postgres.New(ctx, cfg.Postgres)` — пулы в конструкторе
 3. `wireBricks(pg.DB())` → `*Registry`
 4. `http.New(cfg)`, `adminhttp.New(cfg, pg)` — зависимости в конструкторах
 5. `runtime.Build(ctx)` → `Init()` модулей
 6. `http.MountRoutes(cfg, reg)` — handlers получают registry явно
-7. `runtime.Run(ctx, closer)`
+7. `runtime.Run(ctx, closer)` — ошибка Run закрывает уже зарегистрированные closer
 
 ---
 

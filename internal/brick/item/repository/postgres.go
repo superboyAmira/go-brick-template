@@ -3,10 +3,9 @@ package repository
 import (
 	"context"
 
+	sq "github.com/Masterminds/squirrel"
 	"github.com/go-brick-template/go-brick-template/internal/brick/item/model"
 	"github.com/go-brick-template/go-brick-template/module/postgres"
-
-	sq "github.com/Masterminds/squirrel"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )

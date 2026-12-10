@@ -2,7 +2,7 @@
 
 Шаблон Go-монолита с архитектурой **модули** (`module/`) + **кирпичи** (`internal/brick/`), скопированной из [networking-backend](https://github.com/networking/networking-backend).
 
-**Go:** 1.23+  
+**Go:** 1.25+ (fiber v3)  
 **Persistence:** PostgreSQL + [goose](https://github.com/pressly/goose) + [Squirrel](https://github.com/Masterminds/squirrel) + pgx
 
 ## Документация

@@ -1,80 +1,32 @@
 package config
 
 import (
-	"os"
-	"strconv"
-	"strings"
-	"time"
-
+	"github.com/caarlos0/env/v11"
 	"github.com/go-brick-template/go-brick-template/internal/config/options"
 )
 
+// Config is the complete runtime configuration of the service, parsed from the
+// environment (fail-fast: a missing or unparsable required variable is a
+// startup error, not a silent fallback).
 type Config struct {
-	Postgres    *options.PostgresOptions
-	HTTPServer  *options.HTTPOptions
-	AdminServer *options.HTTPOptions
+	Postgres    *options.PostgresOptions `env:",init"`
+	HTTPServer  *options.HTTPOptions     `env:",init" envPrefix:"HTTP_"`
+	AdminServer *options.HTTPOptions     `env:",init" envPrefix:"ADMIN_HTTP_"`
 }
 
-func LoadFromEnv() *Config {
+// Load parses the configuration from the environment. The public listener
+// defaults to :8080 and the admin listener to 0.0.0.0:9090 when their ADDR is
+// unset.
+func Load() (*Config, error) {
 	cfg := &Config{}
-
-	if url := os.Getenv("DATABASE_URL"); url != "" {
-		cfg.Postgres = &options.PostgresOptions{
-			URL:             url,
-			MaxConns:        int32(getEnvInt("POSTGRES_MAX_CONNS", 10)),
-			MinConns:        int32(getEnvInt("POSTGRES_MIN_CONNS", 2)),
-			MaxConnLifetime: getEnvDuration("POSTGRES_MAX_CONN_LIFETIME", time.Hour),
-		}
+	if err := env.Parse(cfg); err != nil {
+		return nil, err
 	}
-
-	cfg.HTTPServer = &options.HTTPOptions{Addr: getEnv("HTTP_ADDR", ":8080")}
-	adminBind := getEnv("ADMIN_HTTP_BIND", "")
-	adminPort := getEnv("ADMIN_HTTP_PORT", "9090")
-	adminAddr := getEnv("ADMIN_HTTP_ADDR", "")
-	if adminAddr == "" {
-		if adminBind == "" {
-			adminBind = "0.0.0.0"
-		}
-		adminAddr = adminBind + ":" + adminPort
+	if cfg.HTTPServer.Addr == "" {
+		cfg.HTTPServer.Addr = ":8080"
 	}
-	cfg.AdminServer = &options.HTTPOptions{
-		Addr:  adminAddr,
-		Bind:  adminBind,
-		Token: os.Getenv("ADMIN_HTTP_TOKEN"),
+	if cfg.AdminServer.Addr == "" {
+		cfg.AdminServer.Addr = "0.0.0.0:9090"
 	}
-
-	return cfg
-}
-
-func getEnv(key, def string) string {
-	if v := os.Getenv(key); v != "" {
-		return v
-	}
-	return def
-}
-
-func getEnvInt(key string, def int) int {
-	if v := os.Getenv(key); v != "" {
-		if n, err := strconv.Atoi(v); err == nil {
-			return n
-		}
-	}
-	return def
-}
-
-func getEnvDuration(key string, def time.Duration) time.Duration {
-	if v := os.Getenv(key); v != "" {
-		if d, err := time.ParseDuration(v); err == nil {
-			return d
-		}
-	}
-	return def
-}
-
-func getEnvBool(key string, def bool) bool {
-	if v := os.Getenv(key); v != "" {
-		v = strings.ToLower(v)
-		return v == "1" || v == "true" || v == "yes"
-	}
-	return def
+	return cfg, nil
 }

@@ -8,7 +8,6 @@ import (
 	"github.com/go-brick-template/go-brick-template/internal/brick/item/model"
 	"github.com/go-brick-template/go-brick-template/internal/brick/item/repository"
 	apperr "github.com/go-brick-template/go-brick-template/internal/shared/apperr"
-
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 )

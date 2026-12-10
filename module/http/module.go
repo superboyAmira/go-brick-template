@@ -2,16 +2,17 @@ package http
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
+	"net"
 
 	"github.com/go-brick-template/go-brick-template/internal/api/handlers"
-	"github.com/go-brick-template/go-brick-template/internal/registry"
 	"github.com/go-brick-template/go-brick-template/internal/application/runtime"
 	"github.com/go-brick-template/go-brick-template/internal/config"
 	"github.com/go-brick-template/go-brick-template/internal/config/options"
-
-	"github.com/gofiber/fiber/v2"
-	"github.com/gofiber/fiber/v2/middleware/recover"
+	"github.com/go-brick-template/go-brick-template/internal/registry"
+	"github.com/gofiber/fiber/v3"
+	"github.com/gofiber/fiber/v3/middleware/recover"
 )
 
 type Module struct {
@@ -28,8 +29,7 @@ func (m *Module) Init(_ context.Context, _ runtime.Info) error {
 		return nil
 	}
 	m.app = fiber.New(fiber.Config{
-		DisableStartupMessage: true,
-		BodyLimit:             32 * 1024 * 1024,
+		BodyLimit: 32 * 1024 * 1024,
 	})
 	m.app.Use(recover.New())
 	return nil
@@ -42,21 +42,30 @@ func (m *Module) MountRoutes(cfg *config.Config, reg *registry.Registry) {
 	handlers.Register(m.app, cfg, reg)
 }
 
-func (m *Module) Run(_ context.Context, c *runtime.Closer) {
+func (m *Module) Run(ctx context.Context, c *runtime.Closer) error {
 	if m.app == nil || m.cfg == nil {
-		return
+		return nil
 	}
 	addr := m.cfg.Addr
+	// Bind the listener synchronously so a busy port fails startup now instead
+	// of leaving the process idle forever with no route to report the error.
+	// ListenConfig keeps the bind context-aware and satisfies noctx.
+	var lc net.ListenConfig
+	ln, err := lc.Listen(ctx, "tcp", addr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", addr, err)
+	}
 	go func() {
 		slog.Info("http listening", "addr", addr)
-		if err := m.app.Listen(addr); err != nil {
+		if err := m.app.Listener(ln, fiber.ListenConfig{DisableStartupMessage: true}); err != nil {
 			slog.Error("http server stopped", "error", err)
 		}
 	}()
-	c.Add("http", func() error {
+	c.Add("http", func(cctx context.Context) error {
 		if m.app == nil {
 			return nil
 		}
-		return m.app.Shutdown()
+		return m.app.ShutdownWithContext(cctx)
 	})
+	return nil
 }

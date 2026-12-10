@@ -2,8 +2,7 @@ package response
 
 import (
 	apperr "github.com/go-brick-template/go-brick-template/internal/shared/apperr"
-
-	"github.com/gofiber/fiber/v2"
+	"github.com/gofiber/fiber/v3"
 )
 
 type ErrorBody struct {
@@ -17,7 +16,7 @@ type ErrorEnvelope struct {
 	RequestID string         `json:"request_id"`
 }
 
-func WriteError(c *fiber.Ctx, err error) error {
+func WriteError(c fiber.Ctx, err error) error {
 	ae := apperr.From(err)
 	rid, _ := c.Locals("request_id").(string)
 	return c.Status(ae.HTTPStatus).JSON(ErrorBody{
@@ -30,7 +29,7 @@ func WriteError(c *fiber.Ctx, err error) error {
 	})
 }
 
-func WriteJSON(c *fiber.Ctx, status int, body any) error {
+func WriteJSON(c fiber.Ctx, status int, body any) error {
 	return c.Status(status).JSON(body)
 }
 

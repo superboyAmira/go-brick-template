@@ -7,7 +7,7 @@ services:
       - "5432:5432"
 
   migrate:
-    image: golang:1.23-bookworm
+    image: golang:1.25-bookworm
     restart: "no"
     depends_on:
       postgres:

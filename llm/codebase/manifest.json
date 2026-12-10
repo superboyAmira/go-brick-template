@@ -2,7 +2,7 @@
   "project": "go-brick-template",
   "kind": "codebase",
   "language": "go",
-  "go_version": "1.23",
+  "go_version": "1.25",
   "module_import": "github.com/go-brick-template/go-brick-template",
   "docs_manifest": "../manifest.json",
   "entrypoints": {
@@ -43,7 +43,8 @@
     "swagger": {
       "register": "internal/api/swagger/swagger.go",
       "openapi_embed": "internal/api/swagger/openapi.yaml",
-      "admin_openapi": "internal/api/swagger/admin-openapi.yaml"
+      "admin_openapi": "docs/contracts/admin-openapi.yaml",
+      "admin_openapi_embed": "internal/api/swagger/admin-openapi.yaml"
     },
     "handlers": {
       "items": "internal/api/handlers/router.go"

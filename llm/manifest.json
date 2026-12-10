@@ -1,7 +1,7 @@
 {
   "project": "go-brick-template",
   "language": "go",
-  "go_version": "1.23",
+  "go_version": "1.25",
   "architecture": "monolith-modules-and-bricks",
   "reference_architecture": "networking-backend (modules + bricks)",
   "manifests": {

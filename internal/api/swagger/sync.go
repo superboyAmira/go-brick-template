@@ -1,3 +1,3 @@
 package swagger
 
-//go:generate sh ../../../scripts/swagger-gen.sh
+//go:generate bash ../../../scripts/swagger-gen.sh

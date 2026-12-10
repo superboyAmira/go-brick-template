@@ -2,7 +2,6 @@ package application
 
 import (
 	"context"
-	"fmt"
 
 	"github.com/go-brick-template/go-brick-template/internal/application/runtime"
 	"github.com/go-brick-template/go-brick-template/internal/config"
@@ -12,11 +11,13 @@ import (
 )
 
 func Run(ctx context.Context) error {
-	cfg := config.LoadFromEnv()
-	if cfg.Postgres == nil {
-		return fmt.Errorf("DATABASE_URL is required")
+	cfg, err := config.Load()
+	if err != nil {
+		return err
 	}
 
+	// Resources acquired on the path to an initialized app are closed on any
+	// failure below so a partial startup does not leak postgres pools.
 	pgMod, err := postgres.New(ctx, cfg.Postgres)
 	if err != nil {
 		return err
@@ -32,12 +33,19 @@ func Run(ctx context.Context) error {
 		WithModule(adminMod)
 
 	if err := app.Build(ctx); err != nil {
+		_ = pgMod.Close()
 		return err
 	}
 
 	httpMod.MountRoutes(cfg, reg)
 
 	c := runtime.NewCloser()
-	app.Run(ctx, c)
+	if err := app.Run(ctx, c); err != nil {
+		// app.Run registers module closers as it goes; on a run error (e.g. an
+		// HTTP bind failing) close whatever was registered under a short
+		// timeout. The postgres closer is among them, so the pools are released.
+		_ = c.Close()
+		return err
+	}
 	return c.Close()
 }
